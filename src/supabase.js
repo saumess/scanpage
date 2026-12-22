@@ -1,6 +1,36 @@
-import { createClient } from '@supabase/supabase-js'
-
-export const sb = createClient(
-  import.meta.env.VITE_SUPABASE_URL,
-  import.meta.env.VITE_SUPABASE_ANON_KEY
-)
+import { createClient } from "@supabase/supabase-js";
+const url = import.meta.env.VITE_SUPABASE_URL;
+const key =
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+  import.meta.env.VITE_SUPABASE_ANON_KEY;
+export const sb =
+  url && key
+    ? createClient(url, key, {
+        auth: { persistSession: false, detectSessionInUrl: false },
+      })
+    : null;
+export async function check(attempt = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+  try {
+    const { data, error, status } = await sb
+      .rpc("dinner_counter", { p_event: "sau-2026-12-30", ...attempt })
+      .abortSignal(controller.signal);
+    if (error)
+      throw new Error(
+        status === 401 || status === 403 || error.code === "42501"
+          ? "denied"
+          : "connection",
+      );
+    if (
+      !data ||
+      typeof data.open !== "boolean" ||
+      !Number.isInteger(data.veg) ||
+      !Number.isInteger(data.nonveg)
+    )
+      throw Error("connection");
+    return data;
+  } finally {
+    clearTimeout(timer);
+  }
+}
